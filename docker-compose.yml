@@ -1,0 +1,58 @@
+version: "3.7"
+
+services:
+    cns_client:
+        container_name: cns_client
+        build:
+            context: ./
+            dockerfile: client/Dockerfile-client
+        volumes:
+            - /dev/shm:/dev/shm
+            - ./client/keys:/client/keys
+            - ./client/sessions:/client/sessions
+            - ./client/proxy.py:/client/proxy.py
+            - ./encryption:/encryption
+        ports:
+            - "5800:5800"
+        networks:
+            - cns
+
+    cns_student:
+        container_name: cns_student
+        privileged: true
+        build:
+            context: ./
+            dockerfile: student/Dockerfile-student
+        volumes:
+            - ./student:/student
+            - ./encryption:/encryption
+        sysctls:
+            # Necessary for transparent mode for mitmproxy
+            - net.ipv4.ip_forward=1
+            - net.ipv6.conf.all.forwarding=1
+            - net.ipv4.conf.all.send_redirects=0
+        networks:
+            - cns
+
+    cns_flaskr:
+        container_name: cns_flaskr
+        build:
+            context: ./
+            dockerfile: flaskr/Dockerfile-flaskr
+        volumes:
+            - ./flaskr/keys:/flaskr/keys
+            - ./flaskr/sessions:/flaskr/sessions
+            - ./flaskr/proxy.py:/flaskr/proxy.py
+            - ./encryption:/encryption
+        networks:
+            - cns
+        depends_on:
+            - cns_flaskr_db
+
+    cns_flaskr_db:
+        container_name: cns_flaskr_db
+        image: ghcr.io/computer-and-network-security/cns_flaskr_db:1
+        networks:
+            - cns
+networks:
+    cns:

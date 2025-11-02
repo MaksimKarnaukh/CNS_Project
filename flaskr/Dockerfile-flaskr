@@ -1,0 +1,6 @@
+FROM ghcr.io/computer-and-network-security/cns_flaskr:1
+
+WORKDIR /flaskr
+
+COPY requirements.txt /flaskr/requirements.txt
+RUN pip install -r requirements.txt

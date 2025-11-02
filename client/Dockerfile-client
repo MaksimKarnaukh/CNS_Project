@@ -1,0 +1,6 @@
+FROM ghcr.io/computer-and-network-security/cns_client:1
+
+WORKDIR /client
+
+COPY requirements.txt /client/requirements.txt
+RUN pip install -r requirements.txt

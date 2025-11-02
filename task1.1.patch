@@ -1,0 +1,147 @@
+diff --git a/client/proxy.py b/client/proxy.py
+index 7e6a69b..c9ca5ec 100644
+--- a/client/proxy.py
++++ b/client/proxy.py
+@@ -2,28 +2,33 @@ from mitmproxy import http
+ 
+ import sys
+ sys.path.append("..")  # Adds higher directory to python modules path. (Do not use .. in import)
+-from encryption import aes, salsa
++from encryption import utils, aes, salsa
+ 
+ 
+ def request(flow: http.HTTPFlow) -> None:
+-    if 'cns_flaskr' not in flow.request.url:  # Checks if the traffic is meant for the falskr website
++    if 'http://cns_flaskr/' != flow.request.url[:18]:  # Checks if the traffic is meant for the falskr website
+         return
++    flow.comment = 'cns_flaskr'  # Somehow indicate the flow is about traffic from cns_flaskr
+ 
+     # TODO: Edit the content of the http requests (headers, cookies and content)
+ 
+     # Example
+     flow.request.headers.insert(0, 'header_name', 'value')  # Headers are always strings
+-    if len(flow.request.content) > 0:
+-        flow.request.content = aes.encrypt(flow.request.content)
++    if 'Content-Length' in flow.request.headers and int(flow.request.headers['Content-Length']) > 0:
++        key = utils.get_preshared_key()
++        flow.request.content = aes.encrypt(flow.request.content, key, 'abcdefghijklmnop')
+ 
+ 
+ def response(flow: http.HTTPFlow) -> None:
+-    if 'cns_flaskr' not in flow.request.url:  # Checks if the traffic is from the falskr website
++    if 'cns_flaskr' not in flow.comment:  # Checks if the traffic is meant for the falskr website
+         return
+ 
+     # TODO: Edit the content of the http response (headers, cookies and content)
+ 
+     # Example
+     if 'header_name' in flow.response.headers:  # Checks if a header is present
+-        if len(flow.response.content) > 0:
+-            flow.response.content = aes.decrypt(flow.response.content)
++        # Replaces the value of a header
++        flow.response.headers['header_name'] = str(flow.response.headers['header_name']).replace('value', '')
++        if 'Content-Length' in flow.response.headers and int(flow.response.headers['Content-Length']) > 0:
++            key = utils.get_preshared_key()
++            flow.response.content = aes.decrypt(flow.response.content, key, 'abcdefghijklmnop')
+diff --git a/encryption/aes.py b/encryption/aes.py
+index a573d81..277f6ef 100644
+--- a/encryption/aes.py
++++ b/encryption/aes.py
+@@ -1,13 +1,11 @@
+-from .key_reader import get_preshared_key
++from .utils import example_function  # Example of how to import within the encryption package
+ 
+ 
+-def encrypt(content: bytes) -> bytes:
++def encrypt(content: bytes, key: str, nonce: str) -> bytes:
+     # TODO: Implement encryption of AES
+-    key = get_preshared_key()
+     return content
+ 
+ 
+-def decrypt(content: bytes) -> bytes:
++def decrypt(content: bytes, key: str, nonce: str) -> bytes:
+     # TODO: Implement decryption of AES
+-    key = get_preshared_key()
+     return content
+diff --git a/encryption/salsa.py b/encryption/salsa.py
+index c094514..4fca3e2 100644
+--- a/encryption/salsa.py
++++ b/encryption/salsa.py
+@@ -1,13 +1,10 @@
+-from .key_reader import get_preshared_key
+ 
+ 
+-def encrypt(content: bytes) -> bytes:
++def encrypt(content: bytes, key: str, nonce: str) -> bytes:
+     # TODO: Implement encryption of Salsa
+-    key = get_preshared_key()
+     return content
+ 
+ 
+-def decrypt(content: bytes) -> bytes:
++def decrypt(content: bytes, key: str, nonce: str) -> bytes:
+     # TODO: Implement decryption of Salsa
+-    key = get_preshared_key()
+     return content
+\ No newline at end of file
+diff --git a/encryption/key_reader.py b/encryption/utils.py
+similarity index 56%
+rename from encryption/key_reader.py
+rename to encryption/utils.py
+index 7f80575..67f5d8c 100644
+--- a/encryption/key_reader.py
++++ b/encryption/utils.py
+@@ -1,5 +1,9 @@
+ 
+ 
+-def get_preshared_key():
++def example_function():
++    pass
++
++
++def get_preshared_key() -> str:
+     with open('../encryption/preshared_key.txt', 'r') as f:
+         return f.read()
+diff --git a/flaskr/proxy.py b/flaskr/proxy.py
+index 6c08d18..93b4026 100644
+--- a/flaskr/proxy.py
++++ b/flaskr/proxy.py
+@@ -2,12 +2,13 @@ from mitmproxy import http
+ 
+ import sys
+ sys.path.append("..")  # Adds higher directory to python modules path. (Do not use .. in import)
+-from encryption import aes, salsa
++from encryption import utils, aes, salsa
+ 
+ 
+ def request(flow: http.HTTPFlow) -> None:
+-    if 'cns_flaskr' not in flow.request.url:  # Checks if the traffic is meant for the falskr website
++    if 'http://cns_flaskr/' != flow.request.url[:18]:  # Checks if the traffic is meant for the falskr website
+         return
++    flow.comment = 'cns_flaskr'  # Somehow indicate the flow is about traffic from cns_flaskr
+     # If the traffic is meant for the flaskr website, redirect it to the webserver (reverse proxy)
+     flow.request.host = 'localhost'  # Important do not delete
+     flow.request.port = 5000  # Important do not delete
+@@ -16,7 +17,7 @@ def request(flow: http.HTTPFlow) -> None:
+ 
+ 
+ def response(flow: http.HTTPFlow) -> None:
+-    if 'cns_flaskr' not in flow.request.url:  # Checks if the traffic is meant for the falskr website
++    if 'cns_flaskr' not in flow.comment:  # Checks if the traffic is meant for the falskr website
+         return
+ 
+     # TODO: Edit the content of the http response (headers, cookies and content)
+diff --git a/student/proxy.py b/student/proxy.py
+index 88bf65a..26bd7c4 100644
+--- a/student/proxy.py
++++ b/student/proxy.py
+@@ -2,7 +2,7 @@ from mitmproxy import http
+ 
+ import sys
+ sys.path.append("..")  # Adds higher directory to python modules path. (Do not use .. in import)
+-from encryption import aes, salsa
++from encryption import utils, aes, salsa
+ 
+ 
+ def request(flow: http.HTTPFlow) -> None:
